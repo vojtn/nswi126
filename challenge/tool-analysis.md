@@ -125,23 +125,14 @@ of the team.
 6. **Scope discipline**: fuzz only `localhost` / explicitly authorised targets, with a bounded action
    budget.
 
-## 6. Recommended MVP shape (Playwright)
+## 6. Implementation handoff
 
-```mermaid
-flowchart LR
-  A[Target URL + seed] --> B[Crawler: scan interactive elements]
-  B --> C["Fuzzer: pick action<br/>click / fill / hover / scroll / back"]
-  C --> D["Playwright page<br/>real input events"]
-  D --> E["Oracle pass after each step<br/>viewport / occlusion / visibility / URL"]
-  E -->|clean| B
-  E -->|issue| F["Report: seed, action trace,<br/>screenshot, trace.zip"]
-  F --> G["Shrink trace and emit<br/>repro .spec.ts"]
-```
+The [development plan](./development-plan.md) is the source of truth for the MVP architecture,
+integrated action loop, module boundaries, validation, and safety limits. This analysis focuses on
+the Playwright recommendation and the trade-offs between browser-testing tools.
 
-Deliberately small: one seeded random walk, ~4 action types, ~5 oracles, JSON + HTML report, one
-generated repro spec. Since the brief allows focusing on a single environment, we'd start with the
-desktop project only; adding mobile later is one extra entry in the same config
-(`devices['Desktop Chrome']`, `devices['iPhone 13']`).
+The brief allows focusing on a single environment, so the MVP starts with desktop Chromium; mobile
+coverage can be considered later.
 
 ## 7. Bottom line
 
