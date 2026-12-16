@@ -143,7 +143,72 @@ generated repro spec. Since the brief allows focusing on a single environment, w
 desktop project only; adding mobile later is one extra entry in the same config
 (`devices['Desktop Chrome']`, `devices['iPhone 13']`).
 
-## 7. Bottom line
+## 7. Exposing the fuzzer to agents (MCP support)
+
+We build this prototype *with* coding agents, on two machines, cooperating through this repository —
+so it is worth asking whether the fuzzer should also be *operable by* agents, rather than only by a
+human at a terminal. The Model Context Protocol (MCP) is the current standard for that: a tool
+server publishes typed tools, and any MCP client (VS Code, Claude, Gemini CLI, …) can discover and
+call them.
+
+**Position: worth doing, but as a thin façade added last.** The Playwright recommendation above is
+what makes this cheap — because the core is a library of `async` functions returning plain objects,
+an MCP server is roughly a schema plus a dispatch table, not a second architecture.
+
+```mermaid
+flowchart TD
+  A["core/ (pure TS library)<br/>scan, act, oracles, shrink"] --> B["cli/ (nswi126-fuzz)<br/>--json findings.json"]
+  A --> C["mcp/ (thin server)<br/>@modelcontextprotocol/sdk"]
+  B --> D["CI, humans, any agent with a shell"]
+  C --> E["MCP clients / agents without a shell"]
+```
+
+### Proposed tools
+
+| Tool | Shape | Rationale |
+|---|---|---|
+| `check_page` | **synchronous**: `(url, viewport, seed?)` → findings | The highest-value tool. A single-pass oracle scan (overflow, occlusion, hidden-but-focusable, horizontal scroll). Deterministic, seconds, no run lifecycle — an agent can use it as a verification step while working on something else. |
+| `fuzz_start` | `(url, budget, profile, seed)` → `run_id` | Starts the random walk and returns immediately. |
+| `fuzz_status` / `fuzz_results` | `(run_id)` → compact findings + artifact paths | Polling model, so a long run does not block the tool call. |
+| `fuzz_stop` | `(run_id)` | Agents must be able to abort what they started. |
+| `repro_spec` | `(finding_id)` → `.spec.ts` text | Closes the "generates tests" loop from the brief; the agent can run and shrink it itself. |
+
+The `start`/`status` split is not cosmetic: MCP is request/response, so a single blocking `fuzz` tool
+would hit client timeouts on any run longer than a few seconds.
+
+### Constraints that belong in code, not in the prompt
+
+1. **Target allow-list enforced by the server.** Default to `localhost` and private ranges; refuse
+   anything else unless explicitly configured. An agent-callable fuzzer pointed at an arbitrary URL is
+   a denial-of-service tool, and a guardrail written only in documentation is not a guardrail.
+2. **Bounded budgets by default** — max actions, max seconds, max depth — so a confused agent cannot
+   launch an unbounded crawl.
+3. **Compact findings, never DOM dumps.** Return
+   `{ id, kind, url, viewport, element: { selector, role, name }, rect, viewportRect, severity, artifact }`
+   and put screenshots and `trace.zip` on disk as paths. Otherwise one finding floods the agent's
+   context window and the tool stops being usable.
+
+### Honest counter-argument
+
+An agent that already has a terminal does not strictly need MCP: `nswi126-fuzz --url … --json`
+delivers most of the value, works in CI, works for humans, and costs nothing extra. MCP adds typed
+schemas, discoverability, no shell-quoting pain, and access from clients without shell access. That is
+real, but it is the last 20% — and the brief says to avoid spending time on anything that is not the
+minimal viable product. A half-finished MCP server with no working fuzzer behind it is worse than a
+working fuzzer with a README.
+
+### Build order
+
+1. `core/` library + `cli/` with `--json`. **This is the deliverable**; stop here if time runs out.
+2. Freeze and document the findings schema — it is the shared contract for both front ends.
+3. `mcp/` exposing `check_page` first (synchronous, so the run-lifecycle problem is avoided entirely).
+4. Add `fuzz_start` / `fuzz_status` / `repro_spec` only if time remains.
+
+This ordering also splits cleanly between two agents on two machines: one owns `core/` + `cli/`, the
+other owns `mcp/` against the frozen findings schema — an interface boundary that keeps parallel work
+from colliding.
+
+## 8. Bottom line
 
 All three can produce a working prototype; the difference is how much scaffolding each needs and how
 much of it we would have to write ourselves.
@@ -154,7 +219,10 @@ much of it we would have to write ourselves.
 | **Selenium** | A genuine alternative — it can also run a generator loop and execute in-page JS, and is the better fit if Python is mandated or a real device farm is needed. Expect to hand-roll waiting, reporting, and mobile emulation. |
 | **Cypress** | Not our choice for this brief. Its queued-command model and size-only viewport emulation work against a dynamically generated fuzz loop, though it remains a good tool for hand-written suites. |
 
-## 8. Sources
+On delivery shape: build the library and CLI first, and add the MCP façade (section 7) only once the
+fuzzer works — it is a cheap, high-visibility extra, not a prerequisite.
+
+## 9. Sources
 
 - Playwright: [Emulation](https://playwright.dev/docs/emulation),
   [Locators](https://playwright.dev/docs/locators),
@@ -166,6 +234,8 @@ much of it we would have to write ourselves.
   [`.trigger()`](https://docs.cypress.io/api/commands/trigger)
 - Selenium: [Documentation overview](https://www.selenium.dev/documentation/),
   [Selenium Manager](https://www.selenium.dev/documentation/selenium_manager/)
+- Model Context Protocol: [specification and TypeScript SDK](https://modelcontextprotocol.io)
+  (used for the framing in section 7)
 - npm download counts from `api.npmjs.org/downloads/point/last-month/<pkg>`
 
 > Sourcing caveat: several Cypress conceptual pages (why-Cypress, limitations, multiple-drivers,
