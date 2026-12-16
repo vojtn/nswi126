@@ -21,3 +21,7 @@ This file is the model-neutral source of project guidance. Read it before making
 - Do not commit changes unless the user asks.
 - Run fuzzing only against local or otherwise explicitly authorized websites, and keep the test intensity appropriate for the target.
 - In the final response, summarize the changes and report the checks run and their outcomes.
+
+## Agent skills
+
+- The shared [pull request review and merge skill](./.agents/skills/review-and-merge-pull-requests/SKILL.md) describes the review, commenting, and merge workflow. Use it when the user asks for that work; follow its merge authorization and safety criteria.
