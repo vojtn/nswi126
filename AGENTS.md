@@ -16,7 +16,7 @@ This file is the model-neutral source of project guidance. Read it before making
 - Inspect existing code, configuration, and tests before choosing a stack or making changes. Preserve established conventions and avoid introducing dependencies or infrastructure without a need.
 - Keep changes focused, and do not overwrite or discard work from other contributors.
 - Always develop changes on a feature branch; never make changes or commits directly on `main`.
-- Commit and push work to the feature branch. Update `main` only by merging a feature branch; never push directly to `main`.
+- Do not push automatically. Developers manually push feature branches; update `main` only by merging a feature branch, and the repository owner pushes `main`.
 - Run relevant checks using commands defined by the project. If no checks are configured, say so rather than implying tests were run.
 - Do not commit changes unless the user asks.
 - Run fuzzing only against local or otherwise explicitly authorized websites, and keep the test intensity appropriate for the target.
