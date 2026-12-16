@@ -1,23 +1,48 @@
 # UI fuzzer — local and Docker setup
 
-Playwright harness for the NSWI126 fuzzer prototype. This branch only provides the
-**runnable environment and a smoke test**; the fuzzer itself is built in
-[#2](https://github.com/vojtn/nswi126/issues/2),
-[#3](https://github.com/vojtn/nswi126/issues/3) and
-[#4](https://github.com/vojtn/nswi126/issues/4).
+Playwright harness and runner bootstrap for the NSWI126 fuzzer prototype.
+
+Implemented here: Docker/Playwright environment, CLI validation, shared contracts,
+seeded randomness, browser lifecycle, and the local fixture — i.e.
+[#2](https://github.com/vojtn/nswi126/issues/2). The action loop and oracles
+([#3](https://github.com/vojtn/nswi126/issues/3)) and reporting/replay
+([#4](https://github.com/vojtn/nswi126/issues/4)) build on top of it.
 
 ## Layout
 
 ```
 challenge/fuzzer/
-├── Dockerfile              # mcr.microsoft.com/playwright, version-pinned
-├── docker-compose.yml      # one-shot `fuzzer` service
-├── playwright.config.ts    # desktop Chromium, short timeouts, auto fixture server
-├── package.json            # npm scripts (see below)
+├── Dockerfile                  # mcr.microsoft.com/playwright, version-pinned
+├── docker-compose.yml          # one-shot `fuzzer` service
+├── playwright.config.ts        # desktop Chromium, short timeouts, auto fixture server
 ├── scripts/fixture-server.mjs  # dependency-free static server for fixtures/
-├── fixtures/               # placeholder pages; #2 owns the real fixture states
-└── tests/                  # Playwright specs
+├── src/
+│   ├── types.ts    # shared contracts owned by #2; #3 and #4 consume, never redefine
+│   ├── cli.ts      # flag parsing, validation, loopback guard, hard limits
+│   ├── random.ts   # seeded mulberry32 + deriveSeed
+│   ├── browser.ts  # launch/context/page lifecycle (openRun)
+│   └── index.ts    # entry point; #3 inserts the action loop here
+├── fixtures/       # clean.html (no defects) and faulty.html (known-bad states)
+└── tests/          # unit tests (*.test.ts) and browser tests (*.spec.ts)
 ```
+
+## Running the fuzzer
+
+```bash
+cd challenge/fuzzer
+npm run fixture &                                  # serve fixtures on :8080
+npm run fuzz -- --url http://localhost:8080/clean.html --seed 42 --budget 25
+```
+
+`--seed` and `--budget` are required; the same seed and budget must select the same
+actions. `--dry-run` validates input and exits without launching a browser.
+
+The CLI refuses any non-loopback target unless you pass `--allow-remote`, which exists
+only for targets you are explicitly authorized to test. Budget is capped at 200 actions
+and timeouts at 30 s so a run cannot escape its caller.
+
+`src/index.ts` currently performs no actions — it validates, launches, opens the target
+and tears down. The seeded loop and oracles land in #3.
 
 ## Run with Docker (no local browser install needed)
 
@@ -44,9 +69,11 @@ npm test
 
 | Command | Purpose |
 |---|---|
+| `npm run check` | Typecheck then test. Use this as the package validation command. |
 | `npm test` | Run the suite (starts the fixture server automatically). |
 | `npm run test:headed` | Same, with a visible browser. Host only. |
 | `npm run typecheck` | `tsc --noEmit`. |
+| `npm run fuzz -- …` | Run the fuzzer CLI (see above). |
 | `npm run fixture` | Serve `fixtures/` on <http://localhost:8080> on its own. |
 | `npm run docker:build` / `docker:test` | Wrappers for the compose commands. |
 

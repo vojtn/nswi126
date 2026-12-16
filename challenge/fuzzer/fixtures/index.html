@@ -7,16 +7,15 @@
   </head>
   <body>
     <h1>Fuzz fixture</h1>
-    <p>
-      Placeholder pages so the Docker and Playwright harness can be exercised
-      end to end. Issue
-      <a href="https://github.com/vojtn/nswi126/issues/2">#2</a> owns the real
-      known-good and intentionally faulty fixture states and may replace this
-      directory.
-    </p>
-    <nav>
-      <a href="/index.html">Self link</a>
+    <p>Local pages used as the fuzz target. Never point the fuzzer at a public site.</p>
+    <nav aria-label="Fixtures">
+      <ul>
+        <li><a href="/clean.html">clean.html</a> — every control visible and reachable.</li>
+        <li>
+          <a href="/faulty.html">faulty.html</a> — known-bad states for the oracles: offscreen,
+          aria-hidden, occluded, throwing handler, unexpected link destination.
+        </li>
+      </ul>
     </nav>
-    <button type="button" id="ok-button">Working control</button>
   </body>
 </html>

@@ -10,5 +10,5 @@ RUN npm install --no-audit --no-fund
 
 COPY . .
 
-# Tests serve the local fixture themselves and run headless.
-CMD ["npm", "test"]
+# Typecheck then test; the suite serves its own fixture and runs headless.
+CMD ["npm", "run", "check"]
