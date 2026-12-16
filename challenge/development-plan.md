@@ -4,7 +4,11 @@
 
 Build a minimal Playwright-based web UI fuzzer that performs bounded, realistic user actions and reports reproducible usability or interaction failures. Start with desktop Chromium and an explicitly authorized local target; accept a target URL, deterministic seed, and action budget.
 
+See [tool-analysis.md](./tool-analysis.md) for the Playwright choice; this document is the source of truth for implementation architecture and workstreams.
+
 The runner will discover links, buttons, and form controls from the live page, then use a seeded random walk to click, fill, hover, or scroll. It will rescan after each action so controls revealed by menus or other interactions can be reached. Keep action and navigation timeouts short, record failures as findings, and stop at the configured budget.
+
+The MVP satisfies the brief's generated-test requirement by saving the selected actions as a serialized trace that `src/replay.ts` can execute. This replayable trace is the MVP's generated test artifact; generating standalone Playwright specs is deferred.
 
 Check for concrete signals: interactive elements outside the viewport, hidden or occluded controls that remain interactive, page/browser errors, failed or timed-out actions, and observed link destinations. Do not treat every click without navigation as a bug; many controls update the page in place.
 
@@ -14,7 +18,7 @@ Use one integrated loop rather than separate discovery and replay services. The 
 
 ```mermaid
 flowchart LR
-  A[URL, seed, action budget] --> B[Scan live DOM]
+  A["URL, seed, action budget"] --> B[Scan live DOM]
   B --> C[Choose seeded action]
   C --> D[Execute in Playwright]
   D --> E[Check UI oracles]
@@ -29,7 +33,8 @@ Use TypeScript and Playwright, starting with desktop Chromium. Keep the package 
 - `src/actions.ts` discovers eligible controls and executes supported actions.
 - `src/oracles.ts` evaluates post-action page state and produces findings.
 - `src/types.ts` defines shared run options, action-trace entries, and finding contracts.
-- `src/report.ts` writes structured findings and artifacts; `src/replay.ts` replays a recorded trace prefix.
+- `src/report.ts` writes structured findings and artifacts.
+- `src/replay.ts` replays a recorded trace prefix.
 - A local fixture and package tests provide known-good and intentionally faulty UI states.
 
 Each finding should capture the seed, action trace, URL before and after, affected element description, oracle result, and run metadata. Save a screenshot and Playwright trace for failing runs, and support replaying the recorded action prefix. Automated shrinking and generated standalone specs are outside the MVP.
@@ -56,4 +61,6 @@ Define and document the package-level validation command when the package is boo
 
 ## Safety and deferred scope
 
-Default to `localhost` targets. Require explicit opt-in for any other authorized target, and use conservative action/time limits. Do not run against public sites without authorization. The MVP excludes security payloads, broad multi-browser/mobile coverage, automated shrinking, and generated standalone test specs.
+Default to `localhost` targets. Require explicit opt-in for any other authorized target, and use conservative action/time limits. Do not run against public sites without authorization.
+
+The MVP excludes security payloads, broad multi-browser/mobile coverage, automated shrinking, and generated standalone test specs. The separate MCP follow-up in [issue #6](https://github.com/vojtn/nswi126/issues/6) tracks a later `repro_spec` tool; that standalone-spec output is distinct from the MVP's serialized trace and replay support.
