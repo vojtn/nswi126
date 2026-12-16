@@ -1,0 +1,15 @@
+# Operating system
+.DS_Store
+
+# IDE
+.idea/
+
+# Node.js
+node_modules/
+dist/
+coverage/
+npm-debug.log*
+
+# Playwright
+/playwright-report/
+/test-results/
