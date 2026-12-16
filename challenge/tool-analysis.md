@@ -3,10 +3,13 @@
 Task under analysis: [task.md](./task.md) — build a minimal viable prototype of a web UI fuzzer that
 simulates user actions and detects annoying or broken UI behaviour.
 
-**Decision up front: Playwright.** It is the only one of the three options that lets us drive the
-browser *from our own generator loop* (library mode), emulate real mobile devices including touch,
-and run arbitrary in-page oracles in a single `evaluate` call — which is exactly what
-"elements rendered outside the viewport" and "hidden / unreachable buttons" require.
+**Recommendation: Playwright.** All three tools are capable enough to build this prototype, and both
+Selenium and Playwright can drive the browser from a custom generator loop and run arbitrary in-page
+JavaScript. We recommend Playwright because it needs the least scaffolding to do so — library mode
+with plain `await`ed values, device emulation including touch, and in-page oracles in a single
+`evaluate` call — which matters most given the two-hour budget. The other two remain workable
+options, and the trade-offs are set out below so the choice can be revisited if the team's
+constraints differ.
 
 ## 1. What the task actually demands
 
@@ -19,7 +22,7 @@ The requirements in the brief that should drive tool choice (rather than a gener
 | R2 | Detect UI rendered **outside screen/viewport borders** | In-page JS (`getBoundingClientRect` vs. `innerWidth/innerHeight`), plus real scrolling and viewport resizing |
 | R3 | Detect **broken functionality** (hidden menu items, dead buttons) | Bulk DOM scans: visibility, `pointer-events`, `disabled`, `aria-hidden`, occlusion via `elementFromPoint` |
 | R4 | Form filling, link clicking, **wrong next page** | URL/history observation, navigation events, dialog and download handling, network interception |
-| R5 | Desktop **or** mobile (small display, finger scrolling) | Viewport + `userAgent` + touch emulation, ideally from one runner |
+| R5 | Desktop **or** mobile — the brief explicitly allows picking just one | *Optional* bonus: viewport + `userAgent` + touch emulation from the same runner, so both can be covered cheaply |
 | R6 | Modern frameworks (React/Angular/Vue), HTML/JS/TS | Re-render-tolerant element references, async/hydration awareness |
 | R7 | **2-hour MVP**, prototype only | Near-zero setup and driver management, built-in reporting artifacts |
 
@@ -31,7 +34,7 @@ The requirements in the brief that should drive tool choice (rather than a gener
 | R2 viewport-overflow oracle | ✅ `page.evaluate` + `page.setViewportSize()`; CDP available for layout queries | ⚠️ Possible via `cy.window().then(...)`, but awkward inside the chain model | ✅ `execute_script` is straightforward |
 | R3 bulk DOM scans | ✅ One `evaluate` returns a JSON report of all offenders | ⚠️ Same, but per-assertion chaining | ✅ Same |
 | R4 navigation / dialogs / network | ✅ `waitForURL`, `framenavigated`, `route()`, dialogs auto-dismissed | ⚠️ `cy.location()` / `cy.origin()`; multi-origin and new-tab support is constrained | ⚠️ Explicit `switch_to.alert`, no first-class interception (BiDi/CDP workarounds) |
-| R5 mobile emulation | ✅ Device registry ships `viewport` + `userAgent` + `screenSize` + `hasTouch`/`isMobile`; `page.touchscreen.tap()` | ⚠️ `cy.viewport()` presets change size only — no touch, no UA swap | ⚠️ Chromium-only CDP emulation hacks; real devices mean Appium |
+| R5 mobile emulation *(optional — one environment is enough)* | ✅ Device registry ships `viewport` + `userAgent` + `screenSize` + `hasTouch`/`isMobile`; `page.touchscreen.tap()` | ⚠️ `cy.viewport()` presets change size only — no touch, no UA swap | ⚠️ Chromium-only CDP emulation hacks; real devices mean Appium |
 | R6 framework-heavy SPAs | ✅ Lazy `Locator` objects re-resolve on every action (re-render safe) + auto-waiting | ✅ Retrying queries are Cypress's strength | ❌ Manual `WebDriverWait` everywhere → flaky fuzz runs |
 | R7 2-hour setup | ✅ `npm i -D @playwright/test` + `npx playwright install chromium`; browsers bundled, no driver matching | ⚠️ Binary download + Node-version coupling | ⚠️ Browser/driver pairing (Selenium Manager helps, but browsers must be installed) |
 | TypeScript-first project | ✅ Native TS, first-class | ✅ Native TS | ⚠️ JS bindings exist but are the least ergonomic; Selenium's home turf is Java/Python/C# |
@@ -40,7 +43,7 @@ The requirements in the brief that should drive tool choice (rather than a gener
 
 ## 3. Per-tool notes that matter for *fuzzing* specifically
 
-### Playwright — why it wins here
+### Playwright — why we recommend it
 
 - **Two modes in one package.** The fuzzer core uses `playwright` as a library (random walk over the
   DOM, no test files at generation time); the *shrunk* failing sequence is emitted as a real
@@ -59,9 +62,9 @@ The requirements in the brief that should drive tool choice (rather than a gener
   - `aria-hidden="true"` wrapping an interactive node,
   - horizontal overflow (`scrollWidth > clientWidth`) as the mobile-scroll smell.
 
-### Cypress — why not
+### Cypress — why we'd not pick it
 
-- The **queued-command architecture is the blocker**, not its end-to-end quality. A fuzzer needs
+- The **queued-command architecture is our main objection**, not its end-to-end quality. A fuzzer needs
   `const targets = await scan(); await click(targets[i])` with real values; Cypress deliberately does
   not hand you elements as awaited values. Every dynamic decision becomes `.then()` nesting or a
   custom command, which burns the two hours on plumbing.
@@ -69,19 +72,22 @@ The requirements in the brief that should drive tool choice (rather than a gener
   own event constructors) rather than generated by the browser, so handlers that depend on trusted or
   native input behave differently from a real user.
 - The mobile story is size-only (`cy.viewport('iphone-x')`): no touch events, no `userAgent`/screen
-  emulation → R5 is effectively unmet.
+  emulation, so the optional mobile coverage of R5 would need a different tool.
 - Multi-tab and cross-origin navigation (a natural outcome of fuzzing links) is restricted.
 - Where it *would* be right: a team already invested in Cypress, component testing, or a readable
   regression suite written and maintained by humans.
 
-### Selenium — viable, but the worst cost/benefit for this brief
+### Selenium — viable, but more of the work lands on us
 
 - Pros: W3C-standard WebDriver, genuinely polyglot (Python would be attractive here), Grid for scale,
   Appium for real devices, Selenium Manager now handles driver lookup, no runner opinion imposed.
+  It can equally drive a custom generator loop and execute in-page JavaScript (`execute_script`), so
+  nothing in the brief is out of reach — the cost is that more of the supporting code is ours.
 - Cons for us: no auto-waiting (fuzz runs get flaky fast on React/Vue re-renders), no bundled
   runner / reporter / trace, more boilerplate per action, mobile emulation is not first-class, and
   per-action JSON-wire round trips make a random walk noticeably slower.
-- Choose it only if the team mandates Python or needs a real device farm.
+- It is the natural choice if the team mandates Python or needs a real device farm, and a reasonable
+  one otherwise if the team already knows WebDriver well.
 
 ## 4. Popularity / ecosystem signal
 
@@ -133,16 +139,20 @@ flowchart LR
 ```
 
 Deliberately small: one seeded random walk, ~4 action types, ~5 oracles, JSON + HTML report, one
-generated repro spec. Desktop and mobile are two Playwright *projects* in the same config
-(`devices['Desktop Chrome']`, `devices['iPhone 13']`), so R5 costs one config block.
+generated repro spec. Since the brief allows focusing on a single environment, we'd start with the
+desktop project only; adding mobile later is one extra entry in the same config
+(`devices['Desktop Chrome']`, `devices['iPhone 13']`).
 
 ## 7. Bottom line
 
+All three can produce a working prototype; the difference is how much scaffolding each needs and how
+much of it we would have to write ourselves.
+
 | Tool | Verdict |
 |---|---|
-| **Playwright** | **Use it.** The only option that satisfies R1–R7 together: library mode matches a generator, device emulation covers mobile, `evaluate` makes the oracles cheap, and it can emit runnable specs as output. |
-| **Selenium** | Acceptable fallback if Python is mandatory or a real device farm is needed; expect to hand-roll waiting, reporting, and mobile emulation. |
-| **Cypress** | Not recommended for this brief. Its queued-command model and size-only viewport emulation work against a dynamically generated fuzz loop. |
+| **Playwright** | **Recommended.** Library mode matches a generator loop, `evaluate` keeps the oracles cheap, device emulation is available if we want mobile too, and it can emit runnable specs as output. |
+| **Selenium** | A genuine alternative — it can also run a generator loop and execute in-page JS, and is the better fit if Python is mandated or a real device farm is needed. Expect to hand-roll waiting, reporting, and mobile emulation. |
+| **Cypress** | Not our choice for this brief. Its queued-command model and size-only viewport emulation work against a dynamically generated fuzz loop, though it remains a good tool for hand-written suites. |
 
 ## 8. Sources
 
