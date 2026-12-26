@@ -58,7 +58,7 @@ Optional:
 /** Deliberately narrow: only loopback is fuzzable without an explicit opt-in. */
 function isLoopback(host: string): boolean {
   const h = host.toLowerCase().replace(/^\[|\]$/g, '');
-  if (h === 'localhost' || h === '::1' || h === '0.0.0.0') return true;
+  if (h === 'localhost' || h === '::1') return true;
   if (h.endsWith('.localhost')) return true;
   // IPv4 127.0.0.0/8
   return /^127(\.\d{1,3}){3}$/.test(h);

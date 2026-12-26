@@ -21,6 +21,13 @@ test('127.0.0.1 and *.localhost count as loopback', () => {
   }
 });
 
+test('requires explicit authorization for the unspecified IPv4 address', () => {
+  const unspecified = ['--url', 'http://0.0.0.0:8080/', '--seed', '1', '--budget', '1'];
+
+  expect(() => parseRunOptions(unspecified)).toThrow(/only loopback hosts are allowed/);
+  expect(parseRunOptions([...unspecified, '--allow-remote']).scope).toBe('authorized');
+});
+
 test('refuses a non-loopback target unless explicitly authorized', () => {
   const remote = ['--url', 'https://example.com/', '--seed', '1', '--budget', '1'];
 
