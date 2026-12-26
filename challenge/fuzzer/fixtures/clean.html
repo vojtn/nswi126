@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clean fixture — NSWI126 fuzzer</title>
+    <style>
+      body {
+        margin: 1rem;
+        font-family: system-ui, sans-serif;
+      }
+      .field {
+        margin-block: 0.75rem;
+        display: grid;
+        gap: 0.25rem;
+        max-width: 22rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Clean fixture</h1>
+    <p>Every control here is visible, reachable and inside the viewport.</p>
+
+    <nav aria-label="Sections">
+      <a href="#form" id="anchor-link">Go to the form</a>
+      <a href="faulty.html" id="to-faulty">Open faulty fixture</a>
+    </nav>
+
+    <form id="form" aria-labelledby="form-heading">
+      <h2 id="form-heading">Contact</h2>
+
+      <div class="field">
+        <label for="name">Name</label>
+        <input id="name" name="name" type="text" />
+      </div>
+
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" />
+      </div>
+
+      <div class="field">
+        <label for="topic">Topic</label>
+        <select id="topic" name="topic">
+          <option>General</option>
+          <option>Billing</option>
+          <option>Support</option>
+        </select>
+      </div>
+
+      <button type="submit" id="submit">Send</button>
+    </form>
+
+    <button type="button" id="reveal">Reveal more controls</button>
+
+    <div id="late-controls" hidden>
+      <p>Controls revealed by the button above, to test rescanning after an action.</p>
+      <button type="button" id="late-button">Late control</button>
+    </div>
+
+    <script type="module">
+      const reveal = document.querySelector('#reveal');
+      const late = document.querySelector('#late-controls');
+
+      reveal?.addEventListener('click', () => {
+        late?.removeAttribute('hidden');
+      });
+
+      // In-place update, not a navigation: a fuzzer must not call this a defect.
+      document.querySelector('#late-button')?.addEventListener('click', (event) => {
+        event.currentTarget.setAttribute('data-pressed', 'true');
+      });
+
+      document.querySelector('#form')?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        document.querySelector('#submit').setAttribute('data-sent', 'true');
+      });
+    </script>
+  </body>
+</html>

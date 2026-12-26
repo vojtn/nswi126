@@ -1,0 +1,17 @@
+services:
+  # Runs the Playwright suite inside Linux with all browser dependencies present.
+  # Sources are bind-mounted so you can edit on the host and rerun without rebuilding.
+  fuzzer:
+    build: .
+    image: nswi126-fuzzer
+    working_dir: /work
+    environment:
+      FIXTURE_ORIGIN: http://localhost:8080
+    volumes:
+      - .:/work
+      - fuzzer-node-modules:/work/node_modules
+    # Chromium needs a large /dev/shm or it crashes mid-navigation.
+    shm_size: 1gb
+
+volumes:
+  fuzzer-node-modules:

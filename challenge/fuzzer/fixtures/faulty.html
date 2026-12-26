@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Faulty fixture — NSWI126 fuzzer</title>
+    <style>
+      body {
+        margin: 1rem;
+        font-family: system-ui, sans-serif;
+      }
+
+      /* Rendered past the right edge: outside the viewport. */
+      #offscreen {
+        position: absolute;
+        left: 2400px;
+        top: 40px;
+      }
+
+      /* Hidden but still focusable and clickable via script. */
+      #aria-hidden-button {
+        display: inline-block;
+      }
+
+      /* Covered by an overlay while remaining interactive. */
+      #covered {
+        position: relative;
+      }
+      #overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 2;
+        width: 160px;
+        height: 60px;
+        background: rgb(0 0 0 / 10%);
+        pointer-events: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Faulty fixture</h1>
+    <p>
+      Each control below is a known-bad state. Oracle tests in issue #3 assert that these are
+      detected, and that <a href="clean.html">clean.html</a> produces none of them.
+    </p>
+
+    <button type="button" id="offscreen">Offscreen control</button>
+
+    <div aria-hidden="true">
+      <button type="button" id="aria-hidden-button">Hidden but interactive</button>
+    </div>
+
+    <div style="position: relative; display: inline-block">
+      <button type="button" id="covered">Covered control</button>
+      <div id="overlay"></div>
+    </div>
+
+    <button type="button" id="broken-handler">Throws on click</button>
+
+    <a href="https://example.invalid/unexpected" id="bad-link">Unexpected destination</a>
+
+    <script type="module">
+      // Offscreen control stays focusable, which is itself the defect.
+      document.querySelector('#broken-handler')?.addEventListener('click', () => {
+        throw new Error('fixture: deliberate uncaught error');
+      });
+    </script>
+  </body>
+</html>
