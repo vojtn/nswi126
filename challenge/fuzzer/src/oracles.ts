@@ -53,7 +53,12 @@ export function evaluatePageOracles(snapshot: PageSnapshot, context: OracleConte
       );
     }
     if (element.hiddenInteractive) {
-      add('hidden-interactive-control', 'warning', `${label} is interactive but hidden from the accessibility tree.`, element);
+      add(
+        'hidden-interactive-control',
+        'warning',
+        `${label} is interactive but hidden visually or from the accessibility tree.`,
+        element,
+      );
     }
     if (element.occluded) {
       add('occluded-control', 'warning', `${label} is covered at its center point by another element.`, element);

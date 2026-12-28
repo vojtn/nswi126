@@ -130,6 +130,7 @@ export async function scanInteractiveElements(page: Page): Promise<PageSnapshot>
         const hitY = rect.top + rect.height / 2;
         const inViewport = hitX >= 0 && hitX < window.innerWidth && hitY >= 0 && hitY < window.innerHeight;
         const hit = inViewport ? document.elementFromPoint(hitX, hitY) : null;
+        const receivesPointer = Boolean(hit && (hit === element || element.contains(hit))) && style.pointerEvents !== 'none';
         const fillValues: string[] = [];
         let fillable = false;
 
@@ -173,7 +174,10 @@ export async function scanInteractiveElements(page: Page): Promise<PageSnapshot>
           clickable,
           hoverable: true,
           fillable,
-          hiddenInteractive: visible && enabled && Boolean(element.closest('[aria-hidden="true"], [hidden]')),
+          hiddenInteractive:
+            enabled &&
+            ((visible && Boolean(element.closest('[aria-hidden="true"], [hidden]'))) ||
+              (!visible && inViewport && receivesPointer)),
           outsideViewport:
             rect.left < 0 || rect.top < 0 || rect.right > window.innerWidth || rect.bottom > window.innerHeight,
           occluded:

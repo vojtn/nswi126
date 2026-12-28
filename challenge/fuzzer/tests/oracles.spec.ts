@@ -17,6 +17,25 @@ test('clean fixture has no known UI oracle findings', async ({ page }) => {
   ).toEqual([]);
 });
 
+test('transparent controls that remain pointer-interactive are reported as hidden', async ({ page }) => {
+  await page.setContent(
+    '<button id="transparent" style="opacity: 0">Invisible control</button>' +
+      '<button id="pointer-disabled" style="opacity: 0; pointer-events: none">Not interactive</button>',
+  );
+  const snapshot = await scanInteractiveElements(page);
+  const findings = evaluatePageOracles(snapshot, {
+    actionIndex: 0,
+    urlBefore: page.url(),
+    urlAfter: page.url(),
+    targetOrigin: new URL(page.url()).origin,
+  });
+
+  expect(
+    snapshot.elements.find((element) => element.selector === '#pointer-disabled')?.hiddenInteractive,
+  ).toBe(false);
+  expect(findings.some((finding) => finding.kind === 'hidden-interactive-control')).toBe(true);
+});
+
 test('faulty fixture reports offscreen, hidden, occluded, and external-link controls', async ({ page }) => {
   await page.goto('/faulty.html');
   const snapshot = await scanInteractiveElements(page);
