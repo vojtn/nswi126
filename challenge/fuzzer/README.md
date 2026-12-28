@@ -45,9 +45,32 @@ The CLI refuses any non-loopback target unless you pass `--allow-remote`, which 
 only for targets you are explicitly authorized to test. Budget is capped at 200 actions
 and timeouts at 30 s so a run cannot escape its caller.
 
-The runner rescans the live DOM after every action and prints findings to stdout. It
-does not follow links outside the authorized target origin; those destinations are
-reported as suspicious. Each run also writes `report.json`, a Playwright `trace.zip`,
+## How the fuzzing loop works
+
+The runner performs a seeded, bounded walk through the page rather than generating
+arbitrary input. On each iteration it:
+
+1. Scans the current DOM for links, buttons, and form controls, including controls
+   revealed by earlier actions.
+2. Checks the page for interactive controls outside the viewport, hidden or occluded
+   controls, and links that point outside the authorized target origin.
+3. Builds candidate click, fill, and hover actions for visible, enabled controls, plus
+   a page scroll action, then uses the seed to choose one. Click candidates are limited
+   to same-origin links, buttons, and button-like inputs; fill values are generated
+   deterministically.
+4. Executes the action with the configured timeout and records its kind, target,
+   outcome, and URL before and after the action. An attempted cross-origin navigation
+   is blocked and reported instead of followed.
+5. Scans the updated page and checks it again. Page errors, console errors, failed or
+   timed-out actions, and UI-oracle findings are recorded in the run result.
+
+A normal run repeats until it reaches the action budget; findings do not stop it early.
+Because discovery runs again after each action, later iterations can act on controls
+exposed by a click, hover, or scroll. Replay uses the saved action sequence instead of
+choosing new actions, and runs no more steps than the saved trace contains or the
+configured budget allows. It performs the same checks and produces a new report.
+
+Each run prints findings to stdout and writes `report.json`, a Playwright `trace.zip`,
 and a viewport screenshot for every finding under `reports/<run-id>/` by default.
 The JSON report includes the original target, seed, budget, viewport, timeouts, action
 trace, findings, and artifact paths. Use `--report-dir <path>` to change the artifact
