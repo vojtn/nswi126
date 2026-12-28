@@ -3,10 +3,10 @@
 Playwright harness and runner bootstrap for the NSWI126 fuzzer prototype.
 
 Implemented here: Docker/Playwright environment, CLI validation, shared contracts,
-seeded randomness, browser lifecycle, and the local fixture — i.e.
-[#2](https://github.com/vojtn/nswi126/issues/2). The action loop and oracles
-([#3](https://github.com/vojtn/nswi126/issues/3)) and reporting/replay
-([#4](https://github.com/vojtn/nswi126/issues/4)) build on top of it.
+seeded randomness, browser lifecycle, local fixtures, the action loop, and UI oracles
+([#2](https://github.com/vojtn/nswi126/issues/2) and
+[#3](https://github.com/vojtn/nswi126/issues/3)). Reporting and trace replay
+([#4](https://github.com/vojtn/nswi126/issues/4)) build on the resulting `RunResult`.
 
 ## Layout
 
@@ -21,7 +21,10 @@ challenge/fuzzer/
 │   ├── cli.ts      # flag parsing, validation, loopback guard, hard limits
 │   ├── random.ts   # seeded mulberry32 + deriveSeed
 │   ├── browser.ts  # launch/context/page lifecycle (openRun)
-│   └── index.ts    # entry point; #3 inserts the action loop here
+│   ├── actions.ts  # live DOM discovery and click/fill/hover/scroll actions
+│   ├── oracles.ts  # per-step viewport, visibility, occlusion, and link checks
+│   ├── fuzzer.ts   # bounded seeded loop and shared RunResult producer
+│   └── index.ts    # CLI entry point
 ├── fixtures/       # clean.html (no defects) and faulty.html (known-bad states)
 └── tests/          # unit tests (*.test.ts) and browser tests (*.spec.ts)
 ```
@@ -41,8 +44,10 @@ The CLI refuses any non-loopback target unless you pass `--allow-remote`, which 
 only for targets you are explicitly authorized to test. Budget is capped at 200 actions
 and timeouts at 30 s so a run cannot escape its caller.
 
-`src/index.ts` currently performs no actions — it validates, launches, opens the target
-and tears down. The seeded loop and oracles land in #3.
+The runner rescans the live DOM after every action and prints findings to stdout. It
+does not follow links outside the authorized target origin; those destinations are
+reported as suspicious. Structured report files, screenshots, and trace replay land
+in #4.
 
 ## Run with Docker (no local browser install needed)
 

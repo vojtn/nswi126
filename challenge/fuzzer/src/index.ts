@@ -1,12 +1,9 @@
 import { CliError, HelpRequested, USAGE, isDryRun, parseRunOptions } from './cli.ts';
 import { openRun } from './browser.ts';
+import { runFuzzer } from './fuzzer.ts';
 
 /**
- * Entry point: validate input, launch a browser, open the target, tear down.
- *
- * Issue #3 replaces the placeholder marked below with the seeded action loop and
- * the oracle pass. Everything around it (validation, lifecycle, limits) is already
- * in place and must not be duplicated.
+ * Entry point: validate input, launch a browser, fuzz the target, tear down.
  */
 
 async function main(argv: string[]): Promise<number> {
@@ -23,14 +20,14 @@ async function main(argv: string[]): Promise<number> {
   const session = await openRun(options);
 
   try {
-    const finalUrl = await session.start();
+    const result = await runFuzzer(session, options);
     console.log(
-      `run ready: target=${finalUrl} seed=${options.seed} budget=${options.actionBudget} ` +
-        `viewport=${options.viewport.width}x${options.viewport.height}`,
+      `run complete: target=${result.metadata.url} seed=${options.seed} ` +
+        `actions=${result.actionsPerformed}/${options.actionBudget} findings=${result.findings.length}`,
     );
-    // TODO(#3): seeded action loop and oracle pass go here, bounded by
-    // options.actionBudget, emitting ActionTraceEntry and Finding values.
-    console.log('bootstrap: no actions performed (action loop lands in #3)');
+    for (const finding of result.findings) {
+      console.log(`[${finding.severity}] ${finding.kind}: ${finding.detail}`);
+    }
     return 0;
   } finally {
     await session.close();
