@@ -80,6 +80,14 @@ test('writes finding screenshots and a trace, then replays the saved action pref
       saved.trace.map(({ kind, selector, value }) => ({ kind, selector, value })),
     );
     expect(replay.actionsPerformed).toBe(saved.trace.length);
+    expect(replay.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'page-error',
+          detail: expect.stringContaining('fixture: deliberate uncaught error'),
+        }),
+      ]),
+    );
   } finally {
     await replaySession.close();
     await rm(outputDirectory, { recursive: true, force: true });
