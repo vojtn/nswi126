@@ -17,7 +17,7 @@ Our main goal was not only use agents to try their possibilities, but also to tr
 The fuzzer wasnt completed in just 2 hours, so there is still some functionality need to implement, but we think that the main goal was to try the agents and implement it as much as possible in 2 hours.
 
 ## Used Agents
-We also tried 2 different agents, first was JetBrains [Junie](https://junie.jetbrains.com/) in IntelliJ IDEA, which is free. Basically to try what was showed by Jan Kleprlik from JetBrain in his presentation. The other agent was open model qwen3.8-flash-next hosted in the czech MetaCentrum (einfra.cz) (https://docs.cerit.io/en/docs/ai-as-a-service/chat-ai) connected to Copilot custom endpoint in VS Code.
+We also tried 2 different agents, first was JetBrains [Junie](https://junie.jetbrains.com/) in IntelliJ IDEA, which is free. Basically to try what was showed by Jan Kleprlik from JetBrain in his presentation. The other agent was open model qwen3.8-flash-next hosted in the czech MetaCentrum [infra.cz] (https://docs.cerit.io/en/docs/ai-as-a-service/chat-ai) connected to Copilot custom endpoint in VS Code.
 
 ## Process of development
 In the initial phase we tried to spent some time to just analyze and designing the solution, before the actual implementation, which resulted in [development plan](/challange/development-plan.md) and [tool analysis](/challenge/tool-analysis.md).
