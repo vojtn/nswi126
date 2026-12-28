@@ -1,4 +1,5 @@
 import type { RunOptions, TargetScope } from './types.ts';
+import { resolve } from 'node:path';
 
 /**
  * CLI parsing and validation.
@@ -37,6 +38,8 @@ const VALUE_FLAGS = new Set([
   'navigation-timeout',
   'width',
   'height',
+  'report-dir',
+  'replay',
 ]);
 
 export const USAGE = `Usage: node src/cli.ts --url <url> --seed <n> --budget <n> [options]
@@ -52,6 +55,8 @@ Optional:
   --navigation-timeout <ms>   ${MIN_TIMEOUT_MS}..${MAX_TIMEOUT_MS}, default ${DEFAULTS.navigationTimeoutMs}.
   --width <px> / --height <px>  Viewport, 1..${MAX_VIEWPORT_EDGE}. Default ${DEFAULTS.width}x${DEFAULTS.height}.
   --dry-run                   Validate and launch, but perform no actions.
+  --report-dir <path>         Artifact directory, default ./reports.
+  --replay <report.json>      Replay the action trace from a previous report.
   --help                      Show this text.
 `;
 
@@ -180,6 +185,8 @@ export function parseRunOptions(argv: string[]): RunOptions {
     navigationTimeoutMs: parseTimeout(flags, 'navigation-timeout', DEFAULTS.navigationTimeoutMs),
     scope,
     viewport: { width, height },
+    reportDirectory: resolve(flags['report-dir'] === undefined ? 'reports' : String(flags['report-dir'])),
+    replayReport: flags.replay === undefined ? undefined : resolve(String(flags.replay)),
   };
 }
 

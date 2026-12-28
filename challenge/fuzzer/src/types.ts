@@ -30,6 +30,10 @@ export interface RunOptions {
   scope: TargetScope;
   /** Viewport used for the run; the MVP is desktop-only. */
   viewport: { width: number; height: number };
+  /** Directory for per-run reports and browser artifacts. */
+  reportDirectory: string;
+  /** Existing report whose action trace should be replayed. */
+  replayReport?: string;
 }
 
 /** Stable identifier for one run, used to name artifacts. */
@@ -38,8 +42,13 @@ export interface RunMetadata {
   startedAt: string;
   seed: number;
   actionBudget: number;
+  /** URL supplied by the caller, before any redirects. */
+  requestedUrl: string;
   url: string;
   scope: TargetScope;
+  actionTimeoutMs: number;
+  navigationTimeoutMs: number;
+  viewport: { width: number; height: number };
 }
 
 /**

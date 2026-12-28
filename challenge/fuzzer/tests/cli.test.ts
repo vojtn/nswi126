@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resolve } from 'node:path';
 import { CliError, HelpRequested, parseRunOptions } from '../src/cli.ts';
 
 const BASE = ['--url', 'http://localhost:8080/clean.html', '--seed', '7', '--budget', '20'];
@@ -78,4 +79,11 @@ test('viewport overrides are honoured', () => {
   const options = parseRunOptions([...BASE, '--width', '375', '--height', '667']);
 
   expect(options.viewport).toEqual({ width: 375, height: 667 });
+});
+
+test('report and replay paths are resolved from the current directory', () => {
+  const options = parseRunOptions([...BASE, '--report-dir', './artifacts', '--replay', './run/report.json']);
+
+  expect(options.reportDirectory).toBe(resolve('./artifacts'));
+  expect(options.replayReport).toBe(resolve('./run/report.json'));
 });

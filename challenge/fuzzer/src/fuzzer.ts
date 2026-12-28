@@ -49,6 +49,14 @@ export async function runFuzzer(
   session: RunSession,
   options: RunOptions,
   random: RandomSource = createRandom(options.seed),
+  hooks: {
+    captureFinding?: (
+      runId: string,
+      finding: Finding,
+      page: Page,
+    ) => Promise<{ screenshot?: string } | undefined>;
+    replayTrace?: readonly ActionTraceEntry[];
+  } = {},
 ): Promise<RunResult> {
   const page: Page = session.page;
   const startedAt = new Date().toISOString();
@@ -59,6 +67,7 @@ export async function runFuzzer(
   const seenFindings = new Set<string>();
   const targetOrigin = options.url.origin;
   const actionBudget = Math.max(0, Math.min(MAX_ACTION_BUDGET, Math.floor(options.actionBudget)));
+  const stepLimit = hooks.replayTrace ? Math.min(actionBudget, hooks.replayTrace.length) : actionBudget;
 
   const onPageError = (error: Error) => pendingErrors.push(error.message);
   const onConsole = (message: { type(): string; text(): string }) => {
@@ -92,18 +101,30 @@ export async function runFuzzer(
       startedAt,
       seed: options.seed,
       actionBudget,
+      requestedUrl: options.url.toString(),
       url: targetUrl,
       scope: options.scope,
+      actionTimeoutMs: options.actionTimeoutMs,
+      navigationTimeoutMs: options.navigationTimeoutMs,
+      viewport: options.viewport,
     };
 
-    const record = (finding: Finding) => {
+    const record = async (finding: Finding) => {
       const key = findingKey(finding);
       if (seenFindings.has(key)) return;
       seenFindings.add(key);
-      findings.push({ ...finding, id: `finding-${findings.length + 1}` });
+      const recorded = { ...finding, id: `finding-${findings.length + 1}` };
+      if (hooks.captureFinding) {
+        try {
+          recorded.artifacts = await hooks.captureFinding(metadata.runId, recorded, page);
+        } catch (error) {
+          recorded.detail += ` Screenshot capture failed: ${errorMessage(error)}`;
+        }
+      }
+      findings.push(recorded);
     };
 
-    for (let index = 0; index < actionBudget; index++) {
+    for (let index = 0; index < stepLimit; index++) {
       const urlBefore = page.url();
       const before = await scanInteractiveElements(page);
       const context: OracleContext = {
@@ -112,9 +133,17 @@ export async function runFuzzer(
         urlAfter: urlBefore,
         targetOrigin,
       };
-      for (const finding of evaluatePageOracles(before, context)) record(finding);
+      for (const finding of evaluatePageOracles(before, context)) await record(finding);
 
-      const plan = chooseAction(before, random, options.seed, index, targetOrigin);
+      const replayed = hooks.replayTrace?.[index];
+      const plan = replayed
+        ? {
+            kind: replayed.kind,
+            selector: replayed.selector,
+            element: replayed.element,
+            value: replayed.value,
+          }
+        : chooseAction(before, random, options.seed, index, targetOrigin);
       if (!plan) break;
 
       let outcome: ActionTraceEntry['outcome'] = 'succeeded';
@@ -142,7 +171,7 @@ export async function runFuzzer(
 
       const after = await scanInteractiveElements(page);
       const afterContext = { ...context, urlAfter };
-      for (const finding of evaluatePageOracles(after, afterContext)) record(finding);
+      for (const finding of evaluatePageOracles(after, afterContext)) await record(finding);
 
       if (actionError) {
         const failedElement: DiscoveredElement =
@@ -160,14 +189,16 @@ export async function runFuzzer(
             occluded: false,
             fillValues: [],
           };
-        record(createActionFailureFinding(`${plan.kind} action ${outcome}: ${actionError}`, failedElement, after, afterContext));
+        await record(
+          createActionFailureFinding(`${plan.kind} action ${outcome}: ${actionError}`, failedElement, after, afterContext),
+        );
       }
 
       for (const error of pendingErrors.splice(0)) {
-        record(createPageErrorFinding(error, after, afterContext, findings.length));
+        await record(createPageErrorFinding(error, after, afterContext, findings.length));
       }
       for (const destination of pendingNavigations.splice(0)) {
-        record({
+        await record({
           id: '',
           kind: 'unexpected-navigation',
           severity: 'warning',
