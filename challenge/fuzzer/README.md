@@ -3,10 +3,10 @@
 Playwright harness and runner bootstrap for the NSWI126 fuzzer prototype.
 
 Implemented here: Docker/Playwright environment, CLI validation, shared contracts,
-seeded randomness, browser lifecycle, local fixtures, the action loop, and UI oracles
-([#2](https://github.com/vojtn/nswi126/issues/2) and
-[#3](https://github.com/vojtn/nswi126/issues/3)). Reporting and trace replay
-([#4](https://github.com/vojtn/nswi126/issues/4)) build on the resulting `RunResult`.
+seeded randomness, browser lifecycle, local fixtures, the action loop, UI oracles,
+and reproducible reports/replay ([#2](https://github.com/vojtn/nswi126/issues/2),
+[#3](https://github.com/vojtn/nswi126/issues/3), and
+[#4](https://github.com/vojtn/nswi126/issues/4)).
 
 ## Layout
 
@@ -24,6 +24,7 @@ challenge/fuzzer/
 │   ├── actions.ts  # live DOM discovery and click/fill/hover/scroll actions
 │   ├── oracles.ts  # per-step viewport, visibility, occlusion, and link checks
 │   ├── fuzzer.ts   # bounded seeded loop and shared RunResult producer
+│   ├── report.ts   # JSON reports, finding screenshots, trace storage, and validation
 │   └── index.ts    # CLI entry point
 ├── fixtures/       # clean.html (no defects) and faulty.html (known-bad states)
 └── tests/          # unit tests (*.test.ts) and browser tests (*.spec.ts)
@@ -46,8 +47,25 @@ and timeouts at 30 s so a run cannot escape its caller.
 
 The runner rescans the live DOM after every action and prints findings to stdout. It
 does not follow links outside the authorized target origin; those destinations are
-reported as suspicious. Structured report files, screenshots, and trace replay land
-in #4.
+reported as suspicious. Each run also writes `report.json`, a Playwright `trace.zip`,
+and a viewport screenshot for every finding under `reports/<run-id>/` by default.
+The JSON report includes the original target, seed, budget, viewport, timeouts, action
+trace, findings, and artifact paths. Use `--report-dir <path>` to change the artifact
+directory. Screenshots and traces can include page content; treat them as sensitive
+test artifacts and do not commit them.
+
+Replay a report's exact action prefix with the original run settings:
+
+```bash
+npm run fuzz -- \
+  --url http://localhost:8080/faulty.html --seed 42 --budget 25 \
+  --replay reports/<run-id>/report.json
+```
+
+Replay requires the same target URL, seed, budget, timeouts, authorization scope,
+and viewport as the recorded run. It executes the stored selectors/actions directly
+instead of choosing new random actions. The new replay itself receives a fresh report
+and trace.
 
 ## Run with Docker (no local browser install needed)
 
